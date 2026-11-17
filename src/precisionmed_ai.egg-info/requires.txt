@@ -1,0 +1,11 @@
+numpy
+pandas
+scipy
+scikit-learn
+duckdb
+pydantic>=2
+pyarrow
+
+[dev]
+pytest
+ruff

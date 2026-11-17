@@ -1,0 +1,15 @@
+Metadata-Version: 2.4
+Name: precisionmed-ai
+Version: 0.1.0
+Summary: Evidence-grounded multi-agent molecular medicine research
+Requires-Python: >=3.10
+Requires-Dist: numpy
+Requires-Dist: pandas
+Requires-Dist: scipy
+Requires-Dist: scikit-learn
+Requires-Dist: duckdb
+Requires-Dist: pydantic>=2
+Requires-Dist: pyarrow
+Provides-Extra: dev
+Requires-Dist: pytest; extra == "dev"
+Requires-Dist: ruff; extra == "dev"
