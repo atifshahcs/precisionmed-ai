@@ -1,0 +1,77 @@
+{
+    "run_id": "02d9e7afd20043b1b12198d0292d97d7",
+    "timestamp": "2026-11-24T12:00:38.908836+00:00",
+    "rebuild_expression": false,
+    "status": "success",
+    "expression_validation": {
+        "checks": {
+            "non_empty_matrix": true,
+            "unique_samples": true,
+            "unique_genes": true,
+            "valid_cohort_identifiers": true,
+            "cohort_sample_match": true,
+            "gene_annotation_match": true,
+            "finite_expression": true,
+            "non_negative_expression": true,
+            "tpm_normalization": true
+        },
+        "metrics": {
+            "samples": 468,
+            "genes": 60660,
+            "measurements": 28388880,
+            "zero_fraction": 0.4703084447149729,
+            "all_zero_genes": 3385,
+            "valid_tpm_samples": 468,
+            "invalid_tpm_samples": 0
+        },
+        "errors": [],
+        "passed": true
+    },
+    "database_validation": {
+        "checks": {
+            "cohort_count": true,
+            "annotation_count": true,
+            "expression_count": true,
+            "unique_clinical_patients_case_id": true,
+            "unique_clinical_cohort_case_id": true,
+            "unique_clinical_cohort_file_id": true,
+            "unique_rna_samples_file_id": true,
+            "unique_gene_annotations_gene_id": true,
+            "valid_clinical_target": true,
+            "both_target_classes_present": true,
+            "patient_cohort_relationship": true,
+            "rna_cohort_relationship": true,
+            "valid_expression_values": true,
+            "no_orphan_samples": true,
+            "no_orphan_genes": true,
+            "complete_gene_profiles": true,
+            "all_samples_present": true,
+            "database_tpm_normalization": true
+        },
+        "metrics": {
+            "table_counts": {
+                "clinical_patients": 468,
+                "clinical_cohort": 468,
+                "rna_samples": 501,
+                "gene_annotations": 60660,
+                "gene_expression": 28388880
+            },
+            "class_distribution": {
+                "0": 278,
+                "1": 190
+            },
+            "invalid_patient_mappings": 0,
+            "invalid_labels": 0,
+            "invalid_expression": 0,
+            "orphan_samples": 0,
+            "orphan_genes": 0,
+            "incomplete_samples": 0,
+            "invalid_tpm_samples": 0
+        },
+        "errors": [],
+        "passed": true
+    },
+    "database_path": "/home/atif/Projects/fun/precisionmed-ai/data/database/precisionmed.duckdb",
+    "database_size_mb": 170.76,
+    "duration_seconds": 10.88
+}
