@@ -14,8 +14,11 @@ data/processed/*
 !data/**/.gitkeep
 
 artifacts/models/*
+/reports/molecular_analysis/tables/
 
 *.duckdb
+*.csv
 *.parquet
 *.pkl
 *.joblib
+
