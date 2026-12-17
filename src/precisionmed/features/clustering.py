@@ -1,84 +1,102 @@
-# src/precisionmed/features/clustering.py
-
-import numpy as np
+import json
 import pandas as pd
 
-from sklearn.cluster import KMeans
-
-from sklearn.metrics import (
-    silhouette_score,
-    davies_bouldin_score,
-    calinski_harabasz_score,
-    adjusted_rand_score
+from precisionmed.config import (
+    MOLECULAR_TABLE_DIR,
 )
 
 
-def evaluate_clustering(X, labels):
+def _read_clustering_table(
+    filename: str
+) -> list:
 
-    sizes = np.unique(
-        labels,
-        return_counts=True
-    )[1]
+    path = MOLECULAR_TABLE_DIR / filename
+
+    df = pd.read_csv(path)
+
+    return json.loads(
+        df.to_json(orient="records")
+    )
+
+
+def get_clustering_summary(
+    top_k: int = 5
+) -> dict:
+
+    if not 1 <= top_k <= 20:
+        raise ValueError("Invalid top_k")
+
+    path = (
+        MOLECULAR_TABLE_DIR
+        / "clustering_evaluation.csv"
+    )
+
+    df = pd.read_csv(path)
+
+    best = df.sort_values(
+        "silhouette",
+        ascending=False
+    ).head(top_k)
 
     return {
-        "silhouette": silhouette_score(X, labels),
-        "davies_bouldin": davies_bouldin_score(X, labels),
-        "calinski_harabasz": calinski_harabasz_score(
-            X, labels
+        "analysis": "KMeans",
+        "purpose": "exploratory_analysis",
+        "top_configurations": json.loads(
+            best.to_json(orient="records")
         ),
-        "min_cluster_size": int(sizes.min()),
-        "max_cluster_size": int(sizes.max())
+        "stability": _read_clustering_table(
+            "clustering_stability.csv"
+        ),
+        "limitations": [
+            "Clusters are exploratory molecular groups.",
+            "Clusters are not validated clinical subtypes."
+        ],
     }
 
 
-def run_kmeans(
-    X,
-    n_clusters=2,
-    n_init=20,
-    random_state=42
-):
+def get_cluster_grade_association() -> dict:
 
-    model = KMeans(
-        n_clusters=n_clusters,
-        n_init=n_init,
-        random_state=random_state
+    return {
+        "grade_counts": _read_clustering_table(
+            "cluster_grade_counts.csv"
+        ),
+        "grade_distribution": _read_clustering_table(
+            "cluster_grade_distribution.csv"
+        ),
+        "association": _read_clustering_table(
+            "cluster_grade_association.csv"
+        ),
+    }
+
+
+def compare_clustering_methods() -> dict:
+
+    return {
+        "comparison": _read_clustering_table(
+            "clustering_method_comparison.csv"
+        ),
+        "agreement": _read_clustering_table(
+            "clustering_method_agreement.csv"
+        ),
+    }
+
+
+def get_cluster_distinguishing_genes(
+    max_rows: int = 50
+) -> list:
+
+    if not 1 <= max_rows <= 200:
+        raise ValueError("Invalid row count")
+
+    path = (
+        MOLECULAR_TABLE_DIR
+        / "cluster_distinguishing_genes.csv"
     )
 
-    labels = model.fit_predict(X)
+    df = pd.read_csv(path)
 
-    metrics = evaluate_clustering(X, labels)
-
-    metrics["inertia"] = model.inertia_
-
-    return model, labels, metrics
-
-
-def evaluate_stability(
-    X,
-    reference_labels,
-    n_clusters,
-    seeds=range(10),
-    n_init=20
-):
-
-    results = []
-
-    for seed in seeds:
-
-        model = KMeans(
-            n_clusters=n_clusters,
-            n_init=n_init,
-            random_state=seed
+    return json.loads(
+        df.head(max_rows).to_json(
+            orient="records"
         )
-
-        labels = model.fit_predict(X)
-
-        results.append({
-            "random_seed": seed,
-            "adjusted_rand_index": adjusted_rand_score(
-                reference_labels,
-                labels
-            )
-        })
-
-    return pd.DataFrame(results)
+    )

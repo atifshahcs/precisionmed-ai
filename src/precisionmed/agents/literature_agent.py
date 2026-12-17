@@ -1,5 +1,6 @@
 
 import logging
+import re
 
 from collections.abc import Callable
 
@@ -35,11 +36,41 @@ class LiteratureAgent:
         self.evaluator = evaluator
         self.max_retries = max_retries
 
+    @staticmethod
+    def gene_specific_queries(question: str) -> list[str] | None:
+        if "prostate" not in question.lower():
+            return None
+
+        excluded = {"RNA", "DNA", "TCGA", "GEO", "SHAP", "AUC",
+                    "PCR", "MRNA", "PSA", "AND", "OR", "NOT", "ML"}
+        candidates = re.findall(r"\b[A-Z][A-Z0-9-]{1,14}\b", question)
+        genes = list(dict.fromkeys(
+            gene for gene in candidates if gene not in excluded
+        ))
+        if len(genes) != 1:
+            return None
+
+        gene = genes[0]
+        disease = (
+            '(TITLE_ABS:"prostate cancer" OR '
+            'TITLE_ABS:"prostate adenocarcinoma" OR '
+            'TITLE_ABS:"prostatic neoplasms")'
+        )
+        return [
+            f'TITLE_ABS:"{gene}" AND TITLE_ABS:"prostate cancer"',
+            f'TITLE_ABS:"{gene}" AND {disease}',
+            f'"{gene}" AND (prostate OR prostatic)',
+        ]
+
     def expand_query(
         self,
         question: str,
         attempt: int,
     ) -> str:
+
+        gene_queries = self.gene_specific_queries(question)
+        if gene_queries:
+            return gene_queries[attempt]
 
         question_lower = question.lower()
 

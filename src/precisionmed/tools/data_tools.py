@@ -2,6 +2,7 @@ import duckdb
 import json
 
 from .config import DB_PATH
+from .config import DB_PATH, ETL_REPORT_PATH
 
 
 def _query(sql: str, params=None) -> list[dict]:
@@ -98,4 +99,90 @@ def get_gene_expression_summary(gene_id: str) -> dict:
         "scope": "full_clinical_cohort",
         "found": bool(records),
         "statistics": records
+    }
+
+def get_data_quality_report() -> dict:
+    """Retrieve validation results from the latest ETL run."""
+
+    if not ETL_REPORT_PATH.is_file():
+        raise FileNotFoundError(
+            f"ETL report not found: {ETL_REPORT_PATH}"
+        )
+
+    with ETL_REPORT_PATH.open(
+        "r", encoding="utf-8"
+    ) as f:
+        report = json.load(f)
+
+    return {
+        "dataset": "TCGA-PRAD",
+        "source": "etl_report.json",
+        "run_id": report.get("run_id"),
+        "timestamp": report.get("timestamp"),
+        "status": report.get("status"),
+        "expression_validation": report.get(
+            "expression_validation", {}
+        ),
+        "database_validation": report.get(
+            "database_validation", {}
+        ),
+        "error": report.get("error"),
+        "limitation": (
+            "Historical ETL validation results; "
+            "not a live database integrity check."
+        )
+    }
+
+
+def get_clinical_summary() -> dict:
+    """Return clinical statistics and completeness."""
+
+    summary = _query("""
+        SELECT
+            COUNT(*) AS total_records,
+            COUNT(DISTINCT case_id) AS unique_patients,
+            COUNT(DISTINCT file_id) AS unique_samples,
+
+            COUNT(*) - COUNT(case_id)
+                AS missing_case_ids,
+
+            COUNT(*) - COUNT(file_id)
+                AS missing_file_ids,
+
+            COUNT(*) - COUNT(age)
+                AS missing_age,
+
+            COUNT(*) - COUNT(gleason_score)
+                AS missing_gleason_score,
+
+            COUNT(*) - COUNT(high_grade)
+                AS missing_high_grade,
+
+            COUNT(*) FILTER (
+                WHERE high_grade IS NOT NULL
+                AND high_grade NOT IN (0, 1)
+            ) AS invalid_labels,
+
+            AVG(age) AS mean_age,
+            MEDIAN(age) AS median_age,
+            MIN(age) AS min_age,
+            MAX(age) AS max_age
+
+        FROM clinical_cohort
+    """)[0]
+
+    grade_distribution = _query("""
+        SELECT
+            gleason_score,
+            COUNT(DISTINCT case_id) AS patient_count
+        FROM clinical_cohort
+        GROUP BY gleason_score
+        ORDER BY gleason_score
+    """)
+
+    return {
+        "dataset": "TCGA-PRAD",
+        "scope": "full_clinical_cohort",
+        "summary": summary,
+        "gleason_distribution": grade_distribution
     }

@@ -16,6 +16,9 @@ dependencies = [
     "duckdb",
     "pydantic>=2",
     "pyarrow",
+    "langchain-core",
+    "langgraph",
+    "langchain-ollama",
 ]
 
 [project.optional-dependencies]
@@ -29,3 +32,4 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 88
+

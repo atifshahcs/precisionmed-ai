@@ -1,129 +1,176 @@
-import json
-import pandas as pd
+from typing import Literal
 
-from .config import REPORT_DIR
+from langchain_core.tools import tool
 
+from precisionmed.models.evaluation import (
+    get_model_metrics,
+    compare_models,
+    get_cross_validation_results,
+)
 
-MODEL_FILES = {
-    "logistic_regression": {
-        "metrics": "logistic_regression_metrics.json",
-        "genes": "logistic_gene_importance.csv",
-        "importance": "absolute_importance"
-    },
-    "xgboost": {
-        "metrics": "xgboost_metrics.json",
-        "genes": "xgb_gene_importance.csv",
-        "importance": "mean_abs_shap"
-    }
-}
+from precisionmed.models.gene_analysis import (
+    get_top_genes,
+    compare_model_genes,
+    get_gene_details,
+)
 
+from precisionmed.features.pca import (
+    get_pca_summary,
+    get_pca_top_genes,
+    get_pca_grade_association,
+)
 
-def _validate_model(model_name: str) -> None:
-
-    if model_name not in MODEL_FILES:
-        raise ValueError(
-            f"Unsupported model: {model_name}. "
-            f"Available: {list(MODEL_FILES)}"
-        )
-
-
-def _validate_top_k(top_k: int) -> None:
-
-    if not 1 <= top_k <= 500:
-        raise ValueError("top_k must be between 1 and 500")
+from precisionmed.features.clustering import (
+    get_clustering_summary,
+    get_cluster_grade_association,
+    compare_clustering_methods,
+    get_cluster_distinguishing_genes,
+)
 
 
-def get_model_metrics(model_name: str) -> dict:
-    """Retrieve held-out test metrics for a trained model."""
-
-    _validate_model(model_name)
-
-    path = REPORT_DIR / MODEL_FILES[model_name]["metrics"]
-
-    with open(path) as f:
-        metrics = json.load(f)
-
-    return {
-        "model": model_name,
-        "evaluation_split": "held_out_test",
-        "metrics": metrics
-    }
+ModelName = Literal[
+    "logistic_regression",
+    "xgboost"
+]
 
 
-def get_top_genes(
-    model_name: str,
-    top_k: int = 10
+@tool
+def model_performance(
+    model_name: ModelName
 ) -> dict:
-    """Retrieve ranked predictive gene importance."""
+    """Retrieve saved held-out classification metrics
+    for the requested prostate cancer model."""
 
-    _validate_model(model_name)
-    _validate_top_k(top_k)
+    return get_model_metrics(model_name)
 
-    config = MODEL_FILES[model_name]
 
-    df = pd.read_csv(
-        REPORT_DIR / config["genes"]
+@tool
+def model_comparison() -> dict:
+    """Compare Logistic Regression and XGBoost
+    using saved test and cross-validation results."""
+
+    return {
+        "evaluation_type": "held_out_test",
+        "models": {
+            name: get_model_metrics(name)
+            for name in ("logistic_regression", "xgboost")
+        },
+        "cross_validation_comparison": compare_models(),
+    }
+
+
+@tool
+def cross_validation_results() -> list:
+    """Retrieve training cross-validation metrics."""
+
+    return get_cross_validation_results()
+
+
+@tool
+def important_genes(
+    model_name: ModelName = "xgboost",
+    top_k: int = 20
+) -> dict:
+    """Retrieve ranked genes using SHAP importance
+    or Logistic Regression coefficients."""
+
+    return get_top_genes(model_name, top_k)
+
+
+@tool
+def common_important_genes(
+    top_k: int = 20
+) -> dict:
+    """Find highly ranked genes shared by both
+    predictive models."""
+
+    return compare_model_genes(top_k)
+
+
+@tool
+def gene_details(gene: str) -> dict:
+    """Retrieve model importance and annotations
+    for an Ensembl gene ID or gene symbol."""
+
+    return get_gene_details(gene)
+
+
+@tool
+def pca_summary(
+    n_components: int = 10
+) -> dict:
+    """Retrieve exploratory PCA variance results."""
+
+    return get_pca_summary(n_components)
+
+
+@tool
+def pca_contributing_genes(
+    max_rows: int = 50
+) -> list:
+    """Retrieve genes contributing to principal
+    components in the exploratory analysis."""
+
+    return get_pca_top_genes(max_rows)
+
+
+@tool
+def pca_grade_association() -> dict:
+    """Retrieve exploratory associations between
+    principal components and cancer grade."""
+
+    return get_pca_grade_association()
+
+
+@tool
+def clustering_summary(
+    top_k: int = 5
+) -> dict:
+    """Retrieve clustering configurations,
+    evaluation metrics and stability results."""
+
+    return get_clustering_summary(top_k)
+
+
+@tool
+def cluster_grade_association() -> dict:
+    """Retrieve associations between molecular
+    clusters and prostate cancer grade."""
+
+    return get_cluster_grade_association()
+
+
+@tool
+def clustering_method_comparison() -> dict:
+    """Compare K-means and hierarchical clustering."""
+
+    return compare_clustering_methods()
+
+
+@tool
+def cluster_distinguishing_genes(
+    max_rows: int = 50
+) -> list:
+    """Retrieve genes distinguishing exploratory
+    molecular clusters."""
+
+    return get_cluster_distinguishing_genes(
+        max_rows
     )
 
-    df = df.sort_values(
-        config["importance"],
-        ascending=False
-    ).head(top_k)
 
-    return {
-        "model": model_name,
-        "importance_method": config["importance"],
-        "n_genes": len(df),
-        "genes": json.loads(
-            df.to_json(orient="records")
-        ),
-        "limitation": (
-            "Predictive importance does not establish "
-            "causality or clinical biomarker validity."
-        )
-    }
-
-
-def compare_models() -> dict:
-    """Compare both models on the same held-out test set."""
-
-    return {
-        "evaluation_split": "held_out_test",
-        "models": [
-            get_model_metrics("logistic_regression"),
-            get_model_metrics("xgboost")
-        ],
-        "limitation": (
-            "Performance differences are descriptive; "
-            "statistical superiority has not been established."
-        )
-    }
-
-
-def get_common_genes(top_k: int = 20) -> dict:
-    """Retrieve genes ranked in the top-k of both models."""
-
-    _validate_top_k(top_k)
-
-    df = pd.read_csv(
-        REPORT_DIR / "combined_gene_importance.csv"
-    )
-
-    common = df[
-        (df["rank_logistic"] <= top_k) &
-        (df["rank_xgb"] <= top_k)
-    ].copy()
-
-    common = common.sort_values("rank_xgb")
-
-    return {
-        "top_k": top_k,
-        "n_common_genes": len(common),
-        "genes": json.loads(
-            common.to_json(orient="records")
-        ),
-        "limitation": (
-            "Cross-model agreement is not independent "
-            "biological validation."
-        )
-    }
+ML_TOOLS = [
+    model_performance,
+    model_comparison,
+    cross_validation_results,
+    important_genes,
+    common_important_genes,
+    gene_details,
+    pca_summary,
+    pca_contributing_genes,
+    pca_grade_association,
+    clustering_summary,
+    cluster_grade_association,
+    clustering_method_comparison,
+    cluster_distinguishing_genes,
+]

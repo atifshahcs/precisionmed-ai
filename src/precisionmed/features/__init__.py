@@ -5,9 +5,3 @@ from .dimensionality import (
     get_explained_variance,
     get_pca_loadings
 )
-
-from .clustering import (
-    run_kmeans,
-    evaluate_clustering,
-    evaluate_stability
-)

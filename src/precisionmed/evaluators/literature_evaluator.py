@@ -1,3 +1,4 @@
+import math
 
 from precisionmed.schemas.literature import (
     Publication,
@@ -6,6 +7,7 @@ from precisionmed.schemas.literature import (
 
 
 class LiteratureEvaluator:
+
     def __init__(
         self,
         min_publications: int = 3,
@@ -19,33 +21,60 @@ class LiteratureEvaluator:
         publications: list[Publication],
     ) -> EvaluationResult:
 
-        relevant = [
+        scored = [
             p for p in publications
             if p.relevance_score is not None
-            and p.relevance_score >= self.min_relevance
+            and math.isfinite(p.relevance_score)
         ]
 
-        citations_valid = all(
+        relevant = [
+            p for p in scored
+            if p.relevance_score >= self.min_relevance
+        ]
+
+        # Check identifiers independently of relevance.
+        citations_valid = bool(publications) and all(
             bool(p.pmid or p.doi)
-            for p in relevant
-        ) and bool(relevant)
+            for p in publications
+        )
 
-        coverage = len(relevant) >= self.min_publications
+        coverage = (
+            len(relevant) >= self.min_publications
+        )
 
+        # Report actual mean retrieval similarity.
         mean_score = (
-            sum(p.relevance_score for p in relevant)
-            / len(relevant)
-            if relevant else 0.0
+            sum(p.relevance_score for p in scored)
+            / len(scored)
+            if scored else 0.0
+        )
+
+        best_score = max(
+            (p.relevance_score for p in scored),
+            default=0.0,
         )
 
         reasons = []
 
-        if not coverage:
+        if not publications:
             reasons.append(
-                "Insufficient relevant publications"
+                "No publications retrieved"
             )
 
-        if not citations_valid:
+        if publications and not scored:
+            reasons.append(
+                "Missing valid relevance scores"
+            )
+
+        if not coverage:
+            reasons.append(
+                f"Insufficient relevant publications: "
+                f"{len(relevant)}/{self.min_publications}. "
+                f"Best score: {best_score:.4f}. "
+                f"Threshold: {self.min_relevance:.4f}"
+            )
+
+        if publications and not citations_valid:
             reasons.append(
                 "Missing publication identifiers"
             )
@@ -60,6 +89,6 @@ class LiteratureEvaluator:
             reasons=reasons,
             corrective_action=(
                 None if accepted
-                else "Expand biomedical search terms"
+                else "Refine biomedical search terms"
             ),
         )
